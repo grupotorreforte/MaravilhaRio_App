@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Rádio Maravilha FM",
-    "slug": "radiomaravilhafm",
+    "slug": "App-MaravilhaFM-2025",
     "version": "5.0.0",
     "orientation": "portrait",
     "icon": "./assets/logomaravilha.png",
@@ -15,7 +15,7 @@
     },
     "ios": {
     "supportsTablet": true,
-    "bundleIdentifier": "com.claitonbarbosa.89maravilhafm",
+    "bundleIdentifier": "com.claitonbarbosa.radiomaravilhafm",
     "infoPlist": {
       "UIBackgroundModes": [
         "audio"
@@ -33,9 +33,16 @@
     }
   },
     "android": {
+      "permissions": [
+          "FOREGROUND_SERVICE",
+          "WAKE_LOCK",
+          "INTERNET",
+          "BLUETOOTH_CONNECT",
+          "BLUETOOTH"
+      ],
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.claitonbarbosa.radiomaravilhafm"
+      "package": "com.claitonbarbosa.AppMaravilhaFM2025"
     },
     "web": {
       "bundler": "metro",
@@ -54,7 +61,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "1ba3f24d-67a0-40fd-96fa-449a055c13b1"
+        "projectId": "a52f9ba3-fdf6-4440-bec0-98106c655d01"
       }
     }
   }
