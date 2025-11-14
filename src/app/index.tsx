@@ -1,0 +1,434 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { DrawerActions } from '@react-navigation/native';
+
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import { Stack, useNavigation } from 'expo-router';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  Image,
+  Linking,
+  PanResponder,
+  Platform,
+  Share,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { WebView } from 'react-native-webview';
+import { getRadioInfo } from '../api/radioService';
+import SocialLinks from '../components/SocialLinks';
+import { styles } from '../styles/index.styles';
+
+const { height } = Dimensions.get('window');
+
+export default function Index() {
+  const navigation = useNavigation();
+  const translateY = useRef(new Animated.Value(height * 0.8)).current;
+  const [expanded, setExpanded] = useState(false);
+  const [activeTab, setActiveTab] = useState<'ouvir' | 'assistir'>('ouvir');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  const [musicaAtual, setMusicaAtual] = useState('-');
+  const [titulo, setTitulo] = useState('');
+  const [genero, setGenero] = useState('');
+  const [interprete, setInterprete] = useState('');
+  const [capa, setCapa] = useState<string | null>(null);
+
+  const player = useAudioPlayer('https://stm39.srvstm.com:8758/stream', {
+    updateInterval: 1000,
+    keepAudioSessionActive: true,
+  });
+
+
+ const window = Dimensions.get('window');
+  const w = window?.width ?? 1080;
+  const h = window?.height ?? 1920;
+  const safeHeight = h > 0 ? h : 1920;
+  const isTablet =
+    (w >= 1200 && safeHeight >= 800) || (safeHeight >= 1200 && w >= 800);
+
+  const getSheetPositionCollapsed = () => {
+    const baseHeight = safeHeight;
+    return Platform.select({
+      ios: baseHeight * (isTablet ? 0.68 : 0.75),
+      android: baseHeight * (isTablet ? 0.80 : 0.78),
+      default: baseHeight * (isTablet ? 0.7 : 0.9),
+    })!;
+  };
+
+ const getSheetPositionExpanded = () => (isTablet ? safeHeight * 0.0 : 0);
+
+  const borderRadius = translateY.interpolate({
+    inputRange: [getSheetPositionExpanded(), getSheetPositionCollapsed()],
+    outputRange: [0, 24],
+    extrapolate: 'clamp',
+  });
+
+  const backgroundColor = translateY.interpolate({
+    inputRange: [getSheetPositionExpanded(), getSheetPositionCollapsed()],
+    outputRange: ['#171717', '#038CE4'],
+    extrapolate: 'clamp',
+  });
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        Math.abs(gestureState.dy) > 10,
+      onPanResponderMove: (_, gestureState) => {
+        let newValue;
+        if (expanded) newValue = gestureState.dy;
+        else newValue = getSheetPositionCollapsed() + gestureState.dy;
+
+        if (
+          newValue >= getSheetPositionExpanded() &&
+          newValue <= getSheetPositionCollapsed()
+        ) {
+          translateY.setValue(newValue);
+        }
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        const threshold = height * 0.4;
+        let currentPosition = expanded
+          ? gestureState.dy
+          : getSheetPositionCollapsed() + gestureState.dy;
+
+        const shouldExpand =
+          currentPosition < threshold || gestureState.vy < -0.5;
+        const shouldCollapse =
+          currentPosition > threshold || gestureState.vy > 0.5;
+
+        const targetPosition = shouldExpand
+          ? getSheetPositionExpanded()
+          : shouldCollapse
+          ? getSheetPositionCollapsed()
+          : expanded
+          ? getSheetPositionExpanded()
+          : getSheetPositionCollapsed();
+
+        Animated.spring(translateY, {
+          toValue: targetPosition,
+          useNativeDriver: true,
+          tension: 80,
+          friction: 12,
+        }).start();
+
+        setExpanded(targetPosition === getSheetPositionExpanded());
+      },
+    })
+  ).current;
+
+  useEffect(() => {
+    (async () => {
+      try {
+        await setAudioModeAsync({
+          playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          interruptionModeAndroid: 'duckOthers',
+          interruptionMode: 'mixWithOthers'
+        });
+
+        setLoading(true);
+        await togglePlay();
+        await player.play();
+      } catch (e) {
+        console.log('Erro ao configurar áudio:', e);
+      }
+    })();
+
+    const fetchRadioInfo = async () => {
+      const info = await getRadioInfo();
+      if (info) {
+        setMusicaAtual(info.musica_atual || '-');
+        setTitulo(info.titulo || '');
+        setGenero(info.genero || '');
+        setCapa(info.capa_musica || null);
+      }
+    };
+
+    fetchRadioInfo();
+    const interval = setInterval(fetchRadioInfo, 20000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // ▶️ Controle do áudio
+ const togglePlay = async () => {
+    try {
+      setLoading(true);
+      if (player.playing) {
+        await player.pause();
+      } else {
+        await player.play();
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const pauseAudioIfPlaying = async () => {
+    if (player.playing) {
+      try {
+        await player.pause();
+      } catch {}
+    }
+  };
+
+  // Ao mudar pra “Assistir”, pausa o áudio
+  const handleTabChange = async (tab: 'ouvir' | 'assistir') => {
+    if (tab === 'assistir') await pauseAudioIfPlaying();
+    setActiveTab(tab);
+  };
+
+  const toggleSheet = () => {
+    Animated.timing(translateY, {
+      toValue: expanded ? getSheetPositionCollapsed() : getSheetPositionExpanded(),
+      duration: 350,
+      useNativeDriver: true,
+    }).start();
+    setExpanded(!expanded);
+  };
+
+  useEffect(() => {
+    Animated.timing(translateY, {
+      toValue: getSheetPositionCollapsed(),
+      duration: 0,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  const handleShare = async () => {
+  try {
+    const iosLink = 'https://apps.apple.com/app/id6505129832';  //ok ok ok 
+    const androidLink = 'https://play.google.com/store/apps/details?id=com.claitonbarbosa.AppMaravilhaFM2025';  //ok ok ok
+
+    const appLink = Platform.OS === 'ios' ? iosLink : androidLink;
+
+    await Share.share({
+      message: `🎶 Ouça agora a Rádio Maravilha - 96.9 FM! Baixe o app no seu celular: ${appLink}`,
+    });
+  } catch (error) {
+    console.error('Erro ao compartilhar:', error);
+  }
+};
+
+  const openRadioSite = async () => {
+    const url = 'https://radiomaravilhafm.com/site/pages/home/'; //O OK OK 
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        console.warn("Can't open URL:", url);
+      }
+    } catch (e) {
+      console.error('Erro ao abrir o link:', e);
+    }
+  };
+//////_________________________ OK OK OK ________________//////
+  const playerHTML = `
+    <html>
+      <body style="margin:0;padding:0;overflow:hidden;background:black;">
+        <iframe
+          src="https://playerv.srvstm.com/video/radioenergia4279//true/false/YzNSdGRqRXVjM0oyYzNSdExtTnZiUT09K0Q=/16:9/nao/nao/nao" 
+          style="width:100%;height:100%;border:none;"
+          allowfullscreen
+        ></iframe>
+      </body>
+    </html>
+  `;
+
+  return (
+    <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          header: () => (
+            <View style={styles.customHeader}>
+              <TouchableOpacity
+                style={styles.menuButton}
+                onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
+              >
+                <Ionicons name="menu" size={30} color="#fff" />
+              </TouchableOpacity>
+
+              <Image
+                source={require('../../assets/maravilhabranco.png')} //ok ok ok ok ok
+                style={styles.logoHeader}
+              />
+
+              <TouchableOpacity onPress={handleShare} style={styles.shareButton}>
+                <Ionicons name="share-social-outline" size={26} color="#fff" />
+              </TouchableOpacity>
+            </View>
+          ),
+        }}
+      />
+
+      <View style={styles.mainContent}>
+        <TouchableOpacity
+          onPress={openRadioSite}
+          accessibilityRole="link"
+          accessibilityLabel="Abrir site da rádio"
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+        >
+          <Image
+            source={require('../../assets/maravilhaMeio.png')} /////OK OK OK OK OK ____ OK OK O KO KO KO
+            style={styles.logocentro}
+            resizeMode="contain"
+          />
+        </TouchableOpacity>
+
+        <SocialLinks />
+      </View>
+
+      {/* BOTTOM SHEET */}
+      <Animated.View
+        style={[
+          styles.bottomSheet,
+          {
+            transform: [{ translateY }],
+            borderTopLeftRadius: borderRadius,
+            borderTopRightRadius: borderRadius,
+          },
+        ]}
+      >
+        {/* HEADER */}
+        <View {...panResponder.panHandlers}>
+          <TouchableOpacity
+            onPress={toggleSheet}
+            activeOpacity={0.9}
+            style={styles.sheetHeader}
+          >
+            <View style={styles.dragIndicator} />
+
+            {/* 🎵 Mini player quando minimizado */}
+            {!expanded && (
+              <View style={styles.headerLeft}>
+                <TouchableOpacity onPress={togglePlay} style={styles.miniPlayButton}>
+                  {loading ? (
+                    <ActivityIndicator color="#FF8000" />
+                  ) : (
+                    <Ionicons name={player.playing ? 'pause' : 'play'} size={28} color="#FF8000" />
+                  )}
+                </TouchableOpacity>
+                <Text style={styles.sheetTitleMinimized}>Ouça Ao Vivo</Text>
+              </View>
+            )}
+
+            {!expanded && (
+              <View style={styles.arrowWrapperCollapsed}>
+                <Ionicons name="chevron-up" size={28} color="#fff" />
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {expanded && (
+            <TouchableOpacity onPress={toggleSheet} style={styles.inicioButton}>
+              <Text style={styles.inicioButtonText}>Recolher</Text>
+              <Ionicons name="chevron-down" size={20} color="#fff" style={styles.setaInicio}></Ionicons>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {expanded && (
+          <>
+            {/* CONTEÚDO */}
+            <View style={styles.contentArea}>
+              {activeTab === 'ouvir' ? (
+                <View style={styles.audioContainer}>
+                  <Image
+                    source={
+                      !capa ||
+                      musicaAtual.includes('Radio Maravilha Fm')
+                        ? require('../../assets/musica.png')
+                        : { uri: capa }
+                    }
+                    style={{
+                      width: isTablet ? 400 : 200,
+                      height: isTablet ? 400 : 200,
+                      borderRadius: 20,
+                      marginBottom: 10, 
+                      marginTop: isTablet? 130: 50
+                    }}
+                    resizeMode="cover"
+                  />
+                  {(() => {
+                    const nomeMusica = musicaAtual?.trim() || '';
+
+                    const isInvalido =
+                      nomeMusica === '-' ||
+                      nomeMusica === '' ||
+                      nomeMusica.toLowerCase().includes('radio maravilha fm') ||
+                      nomeMusica.startsWith('969');
+
+                    if (isInvalido) {
+                      return (
+                        <Text style={[styles.musicSubtitle, { textAlign: 'center', marginTop: 10 }]}>
+                          96.9 - Rádio Maravilha FM{'\n'} 
+                          {'\n'}
+                          A Rádio que toca o som do céu
+                        </Text>
+                      );
+                    }
+                    const [musica, artista] = nomeMusica.split(' - ');
+                    return (
+                      <>
+                        <Text style={styles.musicTitle}>{musica?.trim() || ''}</Text>
+                        {artista ? (
+                          <Text style={styles.musicArtist}>{artista.trim()}</Text>
+                        ) : null}
+                      </>
+                    );
+                  })()}
+
+
+                  <TouchableOpacity onPress={togglePlay} style={styles.playButton}>
+                    {loading ? (
+                      <ActivityIndicator color="#FF8000" />
+                    ) : (
+                      <Ionicons name={player.playing ? 'pause' : 'play'} size={36} color="#FF8000" />
+                    )}
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.webviewContainer}>
+                  <WebView source={{ html: playerHTML }} allowsFullscreenVideo />
+                </View>
+              )}
+            </View>
+            {/* TABS */}
+            <View style={styles.tabContainer}>
+              <TouchableOpacity
+                style={[
+                  styles.tabButton,
+                  activeTab === 'ouvir' && styles.tabActive,
+                  activeTab === 'ouvir' && { marginBottom: 5 },
+                ]}
+                onPress={() => handleTabChange('ouvir')}
+              >
+                <Text style={[styles.tabText, activeTab === 'ouvir' && styles.tabTextActive]}>
+                  Ouvir
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.tabButton,
+                  activeTab === 'assistir' && styles.tabActive,
+                  activeTab === 'assistir' && { marginBottom: 5 },
+                ]}
+                onPress={() => handleTabChange('assistir')}
+              >
+                <Text style={[styles.tabText, activeTab === 'assistir' && styles.tabTextActive]}>
+                  Assistir
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
+      </Animated.View>
+    </View>
+  );
+}

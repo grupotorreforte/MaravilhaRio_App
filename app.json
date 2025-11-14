@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "Rádio Maravilha FM",
+    "slug": "radiomaravilhafm",
+    "version": "5.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/logomaravilha.png",
+    "scheme": "maravilhaapp",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/logomaravilha.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FF8000"
+    },
+    "ios": {
+    "supportsTablet": true,
+    "bundleIdentifier": "com.claitonbarbosa.89maravilhafm",
+    "infoPlist": {
+      "UIBackgroundModes": [
+        "audio"
+      ],
+      "AVAudioSessionCategory": "playback",
+      "AVAudioSessionCategoryOptions": [
+        "mixWithOthers",
+        "duckOthers",
+        "allowBluetooth",
+        "allowBluetoothA2DP"
+      ],
+      "AVAudioSessionMode": "default", 
+      "AVAudioSessionCategoryPolicy": "longFormAudio", 
+      "ITSAppUsesNonExemptEncryption": false
+    }
+  },
+    "android": {
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false,
+      "package": "com.claitonbarbosa.radiomaravilhafm"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-audio"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1ba3f24d-67a0-40fd-96fa-449a055c13b1"
+      }
+    }
+  }
+}
