@@ -1,7 +1,8 @@
 // index.styles.ts
 import { Dimensions, Platform, StyleSheet } from 'react-native';
 
-const { height } = Dimensions.get('window');
+const { width, height } = Dimensions.get('window');
+const isTablet = (width >= 1200 && height >= 800) || (height >= 1200 && width >= 800);
 
 export const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
@@ -20,7 +21,11 @@ export const styles = StyleSheet.create({
   shareButton: { position: 'absolute', right: 20, top: 55 },
   logoHeader: { width: 160, height: 150, resizeMode: 'contain', marginBottom: 10 },
   
-  mainContent: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  mainContent: 
+        { flex: 1, justifyContent: 'center',
+          alignItems: 'center', 
+          paddingBottom: isTablet ? 50 : 20, 
+},
   
   bottomSheet: {
     position: 'absolute',
@@ -121,14 +126,16 @@ mainContentArea: {
   alignItems: 'center',
   justifyContent: 'center',
   flexGrow: 1,
+  marginTop: isTablet? 100: 40
 },
 
 tabButton: {
-  paddingVertical: 10,
-  paddingHorizontal: 50,
+  paddingVertical: isTablet ? 20 : 10,
+  paddingHorizontal: isTablet ? 80 : 40,
   borderRadius: 20,
   backgroundColor: '#FF8C19',
-  marginLeft:10
+  marginLeft:10,
+
 },
 
 tabActive: {
@@ -168,18 +175,19 @@ tabContainer: Platform.select({
     ios: {
       flexDirection: 'row',
       justifyContent: 'center',
-      marginTop: 20,
-      marginBottom: 160,
-      gap: 25,
-      paddingBottom: 10,
+      gap: isTablet ? 60 : 20,
+      marginTop: isTablet ? 10 : 10,
+      marginBottom: isTablet ? 210 : 130,
+      paddingBottom: isTablet ? 40 : 20,
       backgroundColor: '#FF8000'
     },
     android: {
       flexDirection: 'row',
       justifyContent: 'center',
-      marginTop: 10,
-      marginBottom: 130,
-      gap: 15,
+      gap: isTablet ? 60 : 20,
+      marginTop: isTablet ? 10 : 10,
+      marginBottom: isTablet ? 210 : 130,
+      paddingBottom: isTablet ? 40 : 20,
       backgroundColor: '#FF8000',
     },
     default: {
@@ -193,8 +201,8 @@ tabContainer: Platform.select({
 contentArea: {
   flexGrow: 1,
   alignItems: 'center',
-  marginTop: 80,
-  marginBottom: 70, 
+  marginTop: isTablet ? 150 : 80,
+  marginBottom: isTablet ? 150 : 70,
 },
   audioContainer: { alignItems: 'center' },
   
@@ -217,7 +225,10 @@ contentArea: {
     marginTop: height * 0.15,
   },
   musicImage: { width: 400, height: 200, marginBottom: 10 },
-  logocentro: { width: 300, height: 350, marginBottom: 0 },
+  logocentro: { width: isTablet ? 800 : 400, 
+                height: isTablet ? 300 : 180, 
+                marginBottom: isTablet ? 50 : 0  },
+
   musicTitle: { color: 'white', fontWeight: 'bold', fontSize: 20, paddingTop: 20 },
   musicSubtitle: { color: 'white', fontSize: 18,  marginTop: 5, textAlign: 'center' },
 });
