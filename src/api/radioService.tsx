@@ -7,7 +7,6 @@ export interface RadioInfo {
   genero?: string;
 }
 
-//TROCAR AINDA 
 const API_URL = 'https://radiovox.conectastm.com/api-json/T0RjMU9BPT0rRA';
 
 export async function getRadioInfo(): Promise<RadioInfo | null> {

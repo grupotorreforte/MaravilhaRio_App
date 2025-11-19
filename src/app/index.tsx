@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { DrawerActions } from '@react-navigation/native';
+import { Audio } from 'expo-av';
 
-import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+// import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { Stack, useNavigation } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -31,6 +32,7 @@ export default function Index() {
   const [activeTab, setActiveTab] = useState<'ouvir' | 'assistir'>('ouvir');
   const [isPlaying, setIsPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
+  const soundRef = useRef<Audio.Sound | null>(null);
 
   const [musicaAtual, setMusicaAtual] = useState('-');
   const [titulo, setTitulo] = useState('');
@@ -38,10 +40,10 @@ export default function Index() {
   const [interprete, setInterprete] = useState('');
   const [capa, setCapa] = useState<string | null>(null);
 
-  const player = useAudioPlayer('https://stm39.srvstm.com:8758/stream', {
-    updateInterval: 1000,
-    keepAudioSessionActive: true,
-  });
+  // const player = useAudioPlayer('https://stm39.srvstm.com:8758/stream', {
+  //   updateInterval: 1000,
+  //   keepAudioSessionActive: true,
+  // });
 
 
  const window = Dimensions.get('window');
@@ -121,33 +123,49 @@ export default function Index() {
     })
   ).current;
 
-  useEffect(() => {
+useEffect(() => {
     (async () => {
       try {
-        await setAudioModeAsync({
-          playsInSilentMode: true,
-          shouldPlayInBackground: true,
-          interruptionModeAndroid: 'duckOthers',
-          interruptionMode: 'mixWithOthers'
+        await Audio.setAudioModeAsync({
+          allowsRecordingIOS: false,
+          staysActiveInBackground: true,
+          playsInSilentModeIOS: true,
+          shouldDuckAndroid: false,
+          playThroughEarpieceAndroid: false
         });
-
-        setLoading(true);
-        await togglePlay();
-        await player.play();
+      await togglePlay();
       } catch (e) {
         console.log('Erro ao configurar áudio:', e);
       }
     })();
 
     const fetchRadioInfo = async () => {
-      const info = await getRadioInfo();
-      if (info) {
-        setMusicaAtual(info.musica_atual || '-');
-        setTitulo(info.titulo || '');
-        setGenero(info.genero || '');
-        setCapa(info.capa_musica || null);
-      }
-    };
+          const info = await getRadioInfo();
+          if (info) {
+            if (info.musica_atual !== musicaAtual) {
+              setMusicaAtual(info.musica_atual || '-');
+    
+              const nomeLower = info.musica_atual?.toLowerCase() || '';
+              const isRadio =
+                nomeLower.includes('Radio Maravilha Fm') ||
+                nomeLower.includes('radio') ||
+                nomeLower.includes('Maravlha Fm');
+    
+              if (
+                !info.capa_musica ||
+                info.capa_musica.includes('img-capa-artista-padrao.png') ||
+                isRadio
+              ) {
+                setCapa(null);
+              } else {
+                setCapa(info.capa_musica);
+              }
+            }
+            setTitulo(info.titulo || '');
+            setGenero(info.genero || '');
+          }
+        };
+    
 
     fetchRadioInfo();
     const interval = setInterval(fetchRadioInfo, 20000);
@@ -155,26 +173,43 @@ export default function Index() {
   }, []);
 
   // ▶️ Controle do áudio
- const togglePlay = async () => {
+   const togglePlay = async () => {
     try {
-      setLoading(true);
-      if (player.playing) {
-        await player.pause();
+      if (!soundRef.current) {
+        setLoading(true);
+        const { sound } = await Audio.Sound.createAsync(
+          { uri: 'https://stm39.srvstm.com:8758/stream' },
+          { shouldPlay: true }
+        );
+        soundRef.current = sound;
+        setIsPlaying(true);
       } else {
-        await player.play();
+        if (isPlaying) {
+          await soundRef.current.pauseAsync();
+          setIsPlaying(false);
+        } else {
+          await soundRef.current.playAsync();
+          setIsPlaying(true);
+        }
       }
+    } catch (err) {
+      console.error('Erro ao reproduzir:', err);
     } finally {
       setLoading(false);
     }
   };
 
   const pauseAudioIfPlaying = async () => {
-    if (player.playing) {
+    if (soundRef.current && isPlaying) {
       try {
-        await player.pause();
-      } catch {}
+        await soundRef.current.pauseAsync();
+      } catch (e) {
+        console.warn('Erro ao pausar áudio:', e);
+      }
+      setIsPlaying(false);
     }
   };
+
 
   // Ao mudar pra “Assistir”, pausa o áudio
   const handleTabChange = async (tab: 'ouvir' | 'assistir') => {
@@ -310,7 +345,7 @@ export default function Index() {
                   {loading ? (
                     <ActivityIndicator color="#FF8000" />
                   ) : (
-                    <Ionicons name={player.playing ? 'pause' : 'play'} size={28} color="#FF8000" />
+                    <Ionicons name={isPlaying ? 'pause' : 'play'} size={28} color="#FF8000" />
                   )}
                 </TouchableOpacity>
                 <Text style={styles.sheetTitleMinimized}>Ouça Ao Vivo</Text>
@@ -388,7 +423,7 @@ export default function Index() {
                     {loading ? (
                       <ActivityIndicator color="#FF8000" />
                     ) : (
-                      <Ionicons name={player.playing ? 'pause' : 'play'} size={36} color="#FF8000" />
+                      <Ionicons name={isPlaying ? 'pause' : 'play'} size={36} color="#FF8000" />
                     )}
                   </TouchableOpacity>
                 </View>
